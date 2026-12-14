@@ -3,6 +3,7 @@
 use GuzzleHttp\Psr7\Response;
 use GuzzleHttp\Psr7\Stream;
 use OpenAI\Exceptions\InvalidArgumentException;
+use OpenAI\Exceptions\UnknownEventException;
 use OpenAI\Responses\Meta\MetaInformation;
 use OpenAI\Responses\Responses\CompactedResponse;
 use OpenAI\Responses\Responses\CreateResponse;
@@ -15,10 +16,12 @@ use OpenAI\Responses\Responses\Output\OutputApplyPatchToolCall;
 use OpenAI\Responses\Responses\Output\OutputCompaction;
 use OpenAI\Responses\Responses\ReferencePromptObject;
 use OpenAI\Responses\Responses\RetrieveResponse;
+use OpenAI\Responses\Responses\Streaming\Metadata;
 use OpenAI\Responses\Responses\Streaming\Response as StreamedResponse;
 use OpenAI\Responses\StreamResponse;
 use OpenAI\Testing\Responses\Fixtures\Responses\Output\OutputShellCallFixture;
 use OpenAI\Testing\Responses\Fixtures\Responses\Output\OutputShellCallOutputFixture;
+use OpenAI\Testing\Responses\Fixtures\Responses\Streaming\MetadataFixture;
 use OpenAI\Testing\Responses\Fixtures\Responses\Tool\ShellToolFixture;
 
 test('create', function () {
@@ -184,6 +187,40 @@ test('create streamed', function () {
     expect($result->meta())
         ->toBeInstanceOf(MetaInformation::class);
 });
+
+test('streams metadata without interrupting the completed response', function () {
+    $metadata = MetadataFixture::ATTRIBUTES;
+    $completed = [
+        'type' => 'response.completed',
+        'sequence_number' => 11,
+        'response' => ['id' => $metadata['response_id']] + createResponseResource(),
+    ];
+    $body = "event: response.metadata\ndata: ".json_encode($metadata, JSON_THROW_ON_ERROR)."\n\n"
+        ."event: response.completed\ndata: ".json_encode($completed, JSON_THROW_ON_ERROR)."\n\n";
+    $parameters = ['model' => 'gpt-4o', 'input' => 'Hello'];
+    $client = mockStreamClient('POST', 'responses', $parameters + ['stream' => true], new Response(body: $body));
+
+    $events = iterator_to_array($client->responses()->createStreamed($parameters));
+
+    expect($events)->toHaveCount(2);
+    expect($events[0]->response)
+        ->toBeInstanceOf(Metadata::class)
+        ->type->toBe('response.metadata')
+        ->responseId->toBe('resp_123')
+        ->sequenceNumber->toBe(10)
+        ->metadata->toBe($metadata['metadata']);
+    expect($events[0]->toArray())->toBe(['event' => 'response.metadata', 'data' => $metadata]);
+    expect($events[1]->event)->toBe('response.completed');
+    expect($events[1]->response->response->id)->toBe('resp_123');
+});
+
+test('rejects unknown response streaming events', function () {
+    $body = "event: response.unknown\ndata: {\"type\":\"response.unknown\"}\n\n";
+    $parameters = ['model' => 'gpt-4o', 'input' => 'Hello'];
+    $client = mockStreamClient('POST', 'responses', $parameters + ['stream' => true], new Response(body: $body));
+
+    iterator_to_array($client->responses()->createStreamed($parameters));
+})->throws(UnknownEventException::class, 'Unknown Responses streaming event: response.unknown');
 
 test('create streamed image generation', function () {
     $response = new Response(
