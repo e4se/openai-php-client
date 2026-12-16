@@ -28,6 +28,7 @@ use OpenAI\Responses\Responses\Streaming\McpCallArgumentsDelta;
 use OpenAI\Responses\Responses\Streaming\McpCallArgumentsDone;
 use OpenAI\Responses\Responses\Streaming\McpListTools;
 use OpenAI\Responses\Responses\Streaming\McpListToolsInProgress;
+use OpenAI\Responses\Responses\Streaming\Metadata;
 use OpenAI\Responses\Responses\Streaming\OutputItem;
 use OpenAI\Responses\Responses\Streaming\OutputTextAnnotationAdded;
 use OpenAI\Responses\Responses\Streaming\OutputTextDelta;
@@ -64,7 +65,7 @@ final class CreateStreamedResponse implements ResponseContract
 
     private function __construct(
         public readonly string $event,
-        public readonly Response|OutputItem|ContentPart|OutputTextDelta|OutputTextAnnotationAdded|OutputTextDone|RefusalDelta|RefusalDone|FunctionCallArgumentsDelta|FunctionCallArgumentsDone|CustomToolCallInputDelta|CustomToolCallInputDone|ApplyPatchCallOperationDiffDelta|ApplyPatchCallOperationDiffDone|ShellCallCommand|ShellCallCommandDelta|ShellCallOutputContentDelta|ShellCallOutputContentDone|FileSearchCall|WebSearchCall|CodeInterpreterCall|CodeInterpreterCodeDelta|CodeInterpreterCodeDone|ReasoningSummaryPart|ReasoningSummaryTextDelta|ReasoningSummaryTextDone|ReasoningTextDelta|ReasoningTextDone|McpListTools|McpListToolsInProgress|McpCall|McpCallArgumentsDelta|McpCallArgumentsDone|ImageGenerationPart|ImageGenerationPartialImage|RateLimits|CompactionCompacting|Error $response,
+        public readonly Response|Metadata|OutputItem|ContentPart|OutputTextDelta|OutputTextAnnotationAdded|OutputTextDone|RefusalDelta|RefusalDone|FunctionCallArgumentsDelta|FunctionCallArgumentsDone|CustomToolCallInputDelta|CustomToolCallInputDone|ApplyPatchCallOperationDiffDelta|ApplyPatchCallOperationDiffDone|ShellCallCommand|ShellCallCommandDelta|ShellCallOutputContentDelta|ShellCallOutputContentDone|FileSearchCall|WebSearchCall|CodeInterpreterCall|CodeInterpreterCodeDelta|CodeInterpreterCodeDone|ReasoningSummaryPart|ReasoningSummaryTextDelta|ReasoningSummaryTextDone|ReasoningTextDelta|ReasoningTextDone|McpListTools|McpListToolsInProgress|McpCall|McpCallArgumentsDelta|McpCallArgumentsDone|ImageGenerationPart|ImageGenerationPartialImage|RateLimits|CompactionCompacting|Error $response,
     ) {}
 
     /**
@@ -89,6 +90,7 @@ final class CreateStreamedResponse implements ResponseContract
             'response.completed',
             'response.failed',
             'response.incomplete' => Response::from($attributes, $meta), // @phpstan-ignore argument.type
+            'response.metadata' => Metadata::from($attributes, $meta), // @phpstan-ignore argument.type
             'response.output_item.added',
             'response.output_item.done' => OutputItem::from($attributes, $meta), // @phpstan-ignore argument.type
             'response.content_part.added',
